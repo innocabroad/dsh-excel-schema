@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Excel Data Profile",
+    "description": "Builds a local data profile for an Excel workbook (schema inference and descriptive statistics) without sending data rows to the AI."
+  }
+}

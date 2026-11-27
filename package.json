@@ -1,6 +1,6 @@
 {
   "name": "dsh-excel-schema",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "main": "lib/index.js",
   "files": [
@@ -11,7 +11,8 @@
     "README.md",
     "LICENSE",
     "README.zh.md",
-    "docs"
+    "docs",
+    "locale"
   ],
   "dsh": {
     "bundle": {
@@ -51,5 +52,9 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json"
   }
 }

@@ -5,7 +5,7 @@
 用户指南：[README](../README.zh.md)
 
 - 插件：`dsh-excel-schema`
-- 版本：`0.5.0`
+- 版本：`0.5.1`
 - 契约版本：`2`
 - 工具：`extract_schema`
 - 验证环境：DSH `0.2.2-rc.5`（Electron 44 / Node 24.21）、macOS arm64、Python 3.10.5、pandas 2.3.2
@@ -53,7 +53,7 @@
 工作簿（本地）
    │  插件运行一次（extract_schema）
    ▼
-结构契约（运行结果）—— 没有一行数据
+数据画像（运行结果）—— 不含任何数据记录
    │  交给 LLM
    ▼
 LLM 按需求规划并编写分析代码
@@ -366,7 +366,7 @@ df = pd.read_excel(
 | 项 | 值 |
 |---|---|
 | `name` | `extract_schema` |
-| `description` | 读取 Excel 工作簿（可含多个 sheet，每个独立表头与读取参数）并返回结构契约：表头位置、每列类型/格式/数值范围/缺失率/唯一值数、读取参数（sheet/header/engine/dtypes/parse_dates）与数据行数。不返回数据单元格值（仅表头文本）。调用一次后本会话已包含该工作簿结构，不要再次读取、转换或打印同一工作簿。 |
+| `description` | 读取 Excel 工作簿（可含多个 sheet），在本地生成数据画像（模式推断 + 描述性统计）：表头位置、每列类型/格式/数值范围/缺失率/基数、读取参数（sheet/header/engine/dtypes/parse_dates）与行数。返回值不含任何数据记录（表头文本除外）；本地读取仅用于计算统计。调用一次后本会话已包含该工作簿的数据画像，AI 不要再次读取、转换或打印同一工作簿。 |
 | `output.schema` | `{ "type": "string" }` |
 | `render` | `[{ type: "text", text: <value> }]` |
 | 执行方式 | `execFile('python3', ...)`，超时 300 s，支持取消信号 |
@@ -822,7 +822,7 @@ const base=process.env.DSH_INSTALL_DIR+'/..';
 
 | 术语 | 含义 |
 |---|---|
-| 结构契约（contract） | 表头、类型、格式、读取参数、行数等描述信息的集合 |
+| 数据画像（data profile） | 模式推断与描述性统计的集合：表头、类型、格式、范围、缺失率、基数、读取参数、行数 |
 | 读取契约（read） | 可直接传给 pandas 的参数：sheet、header、engine、dtypes、parse_dates |
 | 采样（sample） | 表头之后的前 N 行，用于类型推断与描述性统计 |
 | 语义提示（semantic） | 由列名推断的列含义，非严格类型 |

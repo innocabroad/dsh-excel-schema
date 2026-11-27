@@ -5,7 +5,7 @@ English | [中文](TECHNICAL.zh.md)
 User guide: [README](../README.md)
 
 - Plugin: `dsh-excel-schema`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Contract version: `2`
 - Tool: `extract_schema`
 - Verified on: DSH `0.2.2-rc.5` (Electron 44 / Node 24.21), macOS arm64, Python 3.10.5, pandas 2.3.2
@@ -57,7 +57,7 @@ response contains no data record.
 Workbook (local)
    │  plugin runs once (extract_schema)
    ▼
-Structure contract (the run result) — not a single data row
+Data profile (the run result) — not a single data row
    │  handed to the LLM
    ▼
 LLM plans and writes analysis code for the requirement
@@ -401,7 +401,7 @@ strict preset in 9.5.
 | Item | Value |
 |---|---|
 | `name` | `extract_schema` |
-| `description` | Reads an Excel workbook (multiple sheets allowed, each with its own header and read recipe) and returns a structure contract: header positions, per-column type/format/numeric range/missing rate/cardinality, read recipe (sheet/header/engine/dtypes/parse_dates), and data row counts. Emits no data cell values (header text only). After one call the session already has the workbook structure; do not read, convert, or print the same workbook again. |
+| `description` | Reads an Excel workbook (multiple sheets allowed) and builds a local data profile (schema inference and descriptive statistics): header positions, per-column type/format/numeric range/missing rate/cardinality, read recipe (sheet/header/engine/dtypes/parse_dates), and row counts. The response contains no data record (header text only); local reading is used only to compute statistics. After one call the session already has the workbook's data profile; the AI should not read, convert, or print the same workbook again. |
 | `output.schema` | `{ "type": "string" }` |
 | `render` | `[{ "type": "text", "text": "<value>" }]` |
 | Execution | `execFile('python3', ...)`, 300 s timeout, cancellation signal supported |
@@ -884,7 +884,7 @@ const base=process.env.DSH_INSTALL_DIR+'/..';
 
 | Term | Meaning |
 |---|---|
-| Structure contract | The set of header, type, format, read recipe, and row-count descriptions |
+| Data profile | Schema inference plus descriptive statistics: headers, types, formats, ranges, missing rates, cardinality, read recipe, row counts |
 | Read recipe (`read`) | pandas-ready parameters: sheet, header, engine, dtypes, parse_dates |
 | Sample | The first N rows after the header, used for type inference and descriptive statistics |
 | Semantic hint | Column meaning inferred from the name; not a strict type |
