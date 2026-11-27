@@ -5,7 +5,7 @@
 用户指南：[README](../README.zh.md)
 
 - 插件：`dsh-excel-schema`
-- 版本：`0.5.1`
+- 版本：`0.6.0`
 - 契约版本：`2`
 - 工具：`extract_schema`
 - 验证环境：DSH `0.2.2-rc.5`（Electron 44 / Node 24.21）、macOS arm64、Python 3.10.5、pandas 2.3.2
@@ -354,7 +354,7 @@ df = pd.read_excel(
 - 只有两种情况需要再次解析：目标文件发生变化，或要解析另一个 sheet/表头；
 - 开发工具（`bash`、`read`、`edit`）仍可用于**代码文件**，只是不要用来读那张工作簿。
 
-规则通过三处传递：工具描述、返回值的 `guidance` 字段、本节文档。这不是权限隔离，而是行为
+规则通过四处传递：全局系统提示（`excel-data-profile`）、工具描述、返回值的 `guidance` 字段、本节文档。这不是权限隔离，而是行为
 约束：只要会话仍保留 `bash`/`read`，Agent 理论上能再读一次。需要物理隔离时使用 9.5 的可选严格预设。
 
 ---

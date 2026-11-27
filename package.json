@@ -1,6 +1,6 @@
 {
   "name": "dsh-excel-schema",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
   "main": "lib/index.js",
   "files": [

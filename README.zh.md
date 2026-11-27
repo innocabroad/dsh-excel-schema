@@ -58,7 +58,9 @@ dsh plugin --profile desktop add ./dsh-excel-schema
 
 ## 怎么让 AI 调用
 
-插件不会自动拦截 Excel 请求；要在指令里点名 `extract_schema`，并明确不要读数据行。
+装好插件后，它会向 Agent 注册一条全局规则：遇到 Excel 工作簿时，先调用 `extract_schema`，不要读取或打印数据行。所以通常你直接说需求就行，不必每次点名。
+
+如果 AI 还是直接读了文件，再用下面的说法点名：
 
 **单个文件：**
 

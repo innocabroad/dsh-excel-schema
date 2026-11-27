@@ -61,8 +61,9 @@ You can also use Plugins → Add plugin and select the directory.
 
 ## How to make the AI call it
 
-The plugin does not intercept Excel requests automatically. Name `extract_schema` in the
-instruction and say explicitly not to read data rows.
+After installation the plugin registers a global rule with the agent: for an Excel workbook, call `extract_schema` first and do not read or print data rows. In normal use you can simply state the request; you do not have to name the tool every time.
+
+If the AI still reads the file directly, use the wording below:
 
 **One file:**
 

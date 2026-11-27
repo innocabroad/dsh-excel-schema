@@ -5,7 +5,7 @@ English | [中文](TECHNICAL.zh.md)
 User guide: [README](../README.md)
 
 - Plugin: `dsh-excel-schema`
-- Version: `0.5.1`
+- Version: `0.6.0`
 - Contract version: `2`
 - Tool: `extract_schema`
 - Verified on: DSH `0.2.2-rc.5` (Electron 44 / Node 24.21), macOS arm64, Python 3.10.5, pandas 2.3.2
@@ -389,8 +389,8 @@ After one `extract_schema` call, the structure is already in the session context
 - development tools (`bash`, `read`, `edit`) remain available for **code files**; just not for that
   workbook.
 
-The rule is carried in three places: the tool description, the `guidance` field in every response, and
-this section. It is a behavioral constraint, not an isolation boundary: as long as the session keeps
+The rule is carried in four places: a global system-prompt section (`excel-data-profile`), the tool
+description, the `guidance` field in every response, and this section. It is a behavioral constraint, not an isolation boundary: as long as the session keeps
 `bash`/`read`, the Agent could technically read the file again. For hard isolation use the optional
 strict preset in 9.5.
 

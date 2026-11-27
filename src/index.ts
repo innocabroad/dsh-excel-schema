@@ -15,7 +15,7 @@ const MAX_BUFFER = 16 * 1024 * 1024
 const CONTRACT_VERSION = 2
 
 export const name = 'excel-schema'
-export const inject = ['tools']
+export const inject = ['tools', 'systemPrompt']
 
 interface ExecFailure {
   message?: string
@@ -139,6 +139,20 @@ async function extract(args: string[], signal?: AbortSignal): Promise<string> {
 }
 
 export function apply(ctx: Context) {
+  // A global rule so the model reaches for the profiler instead of pandas for
+  // ordinary "analyze this workbook" requests. It is a behavior hint, not an
+  // isolation boundary; the strict preset is the hard version.
+  ;(ctx as unknown as {
+    systemPrompt?: { section(section: { name: string; order: number; text: string }): unknown }
+  }).systemPrompt?.section({
+    name: 'excel-data-profile',
+    order: 950,
+    text: 'Excel workbooks (.xlsx, .xlsm, .xltx, .xltm, .xls): when the user asks to analyze or '
+      + 'process one, call extract_schema with its path first. Use only the returned data profile; '
+      + 'do not read, print, or convert the workbook\'s data rows with other tools. For a folder, '
+      + 'list its workbooks (or ask for the paths) and call extract_schema for each.',
+  })
+
   ctx.tools.register({
     name: 'extract_schema',
     description: '读取 Excel 工作簿（可含多个 sheet），在本地生成数据画像（模式推断 + 描述性统计）：表头位置、每列类型/格式/数值范围/缺失率/基数、'
