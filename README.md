@@ -59,19 +59,28 @@ You can also use Plugins → Add plugin and select the directory.
 > `desktop` is the default profile name in DSH Desktop; substitute your profile
 > name if you use another one.
 
-## Use
+## How to make the AI call it
 
-Send the file path and the requirement in a message, for example:
+The plugin does not intercept Excel requests automatically. Name `extract_schema` in the
+instruction and say explicitly not to read data rows.
 
-```
-/data/employees.xlsx, median salary by department
-```
+**One file:**
 
-The AI calls `extract_schema` to get the data profile, then writes the processing
-code. The code runs locally; DSH Desktop ships Python, so no extra installation is
-needed.
+> Use extract_schema to profile /data/employees.xlsx. Do not open or print data rows with pandas or bash. Write Python code that computes median salary by department; I will run it locally.
 
-If the AI does not call the plugin, remind it: "Use extract_schema to look at the structure first."
+**A folder:**
+
+> For every .xlsx under /data/reports/, call extract_schema to build a data profile. Do not read or print any data row. Write the analysis code from the profiles.
+
+**If the AI still reads the file**, add:
+
+> Do not open the file contents; use only the profile returned by extract_schema.
+
+**Under the strict preset** (no `glob`, so it cannot list a directory), provide the paths:
+
+> Call extract_schema for each of these files: /data/reports/a.xlsx, /data/reports/b.xlsx. Do not read or print data rows. Write the analysis code from the profiles.
+
+The code runs locally; DSH Desktop ships Python, so no extra installation is needed.
 
 ## What it does not do
 

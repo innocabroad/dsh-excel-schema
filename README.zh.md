@@ -56,17 +56,27 @@ dsh plugin --profile desktop add ./dsh-excel-schema
 
 > `desktop` 是 DSH Desktop 默认的 profile 名；用其他 profile 时换成对应名字。
 
-## 使用
+## 怎么让 AI 调用
 
-在对话中提供文件路径和需求，例如：
+插件不会自动拦截 Excel 请求；要在指令里点名 `extract_schema`，并明确不要读数据行。
 
-```
-/data/员工花名册.xlsx，按部门统计月薪中位数
-```
+**单个文件：**
 
-AI 会调用 `extract_schema` 获取数据画像，然后编写处理代码。代码在本地运行；DSH Desktop 自带 Python，无需额外安装。
+> 用 extract_schema 读取 /data/员工花名册.xlsx 的数据画像；不要用 pandas 或 bash 打开或打印数据行；按部门统计月薪中位数，写 Python 代码，我在本地运行。
 
-如果 AI 没有调用插件，可以提醒它：“先用 extract_schema 查看表结构。”
+**一个文件夹：**
+
+> 对 /data/报表/ 下的每个 .xlsx 调用 extract_schema，生成数据画像；不要读取或打印任何数据行；基于画像写分析代码。
+
+**如果 AI 还是直接读了文件**，补一句：
+
+> 不要打开文件内容，只用 extract_schema 返回的画像。
+
+**严格预设下**（没有 `glob`，列不出目录），把路径直接列出来：
+
+> 对以下文件逐个调用 extract_schema：/data/报表/a.xlsx、/data/报表/b.xlsx；不要读取或打印数据行；基于画像写分析代码。
+
+代码在本地运行；DSH Desktop 自带 Python，无需额外安装。
 
 ## 它不做什么
 
