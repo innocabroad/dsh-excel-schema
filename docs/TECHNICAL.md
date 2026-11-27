@@ -39,7 +39,7 @@ For installation and everyday use, see the [user guide](../README.md).
 ### 1.1 What it does
 
 `extract_schema` takes the path of an Excel workbook, reads and profiles it locally, and returns a
-**data profile** (JSON: a structure contract plus descriptive statistics):
+**data profile** (schema inference plus descriptive statistics, as JSON):
 
 - per sheet: name, header row and confidence, data row count;
 - per column: name, type (integer/float/date/datetime/boolean/text/empty/mixed), date format,
