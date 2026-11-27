@@ -8,7 +8,7 @@ This plugin extracts the structure of an Excel workbook — sheets, column names
 
 It does not read or return the workbook's data. Given that structure and your requirements, the AI writes the code that processes or analyzes the workbook. The code runs locally against the original file. Sensitive data therefore does not need to be uploaded, and the AI can still produce executable code.
 
-Besides structure, the plugin returns aggregate statistics such as numeric ranges, null ratios, and distinct counts. These are column- or sample-level summaries; they contain no individual record.
+Besides structure, the plugin returns aggregate statistics: numeric ranges are computed over the whole column and rounded to two significant digits; null ratios and distinct counts are computed from a sample (the first 500 rows by default); text columns also get a length range and character classes. None of these contains an individual record.
 
 ## Why it exists
 
