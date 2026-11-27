@@ -276,23 +276,33 @@ def date_format_of(values: list[str]) -> str | None:
     return None
 
 
+CLASS_ORDER = ("cjk", "latin", "digit", "space", "punct")
+
+
+def char_classes(value: str) -> set[str]:
+    classes: set[str] = set()
+    if CJK_RE.search(value):
+        classes.add("cjk")
+    if LATIN_RE.search(value):
+        classes.add("latin")
+    if DIGIT_RE.search(value):
+        classes.add("digit")
+    if SPACE_RE.search(value):
+        classes.add("space")
+    if PUNCT_RE.search(value):
+        classes.add("punct")
+    return classes
+
+
 def text_shape(values: list[str]) -> dict:
     lengths = [len(value) for value in values]
-    classes = []
-    if any(CJK_RE.search(value) for value in values):
-        classes.append("cjk")
-    if any(LATIN_RE.search(value) for value in values):
-        classes.append("latin")
-    if any(DIGIT_RE.search(value) for value in values):
-        classes.append("digit")
-    if any(SPACE_RE.search(value) for value in values):
-        classes.append("space")
-    if any(PUNCT_RE.search(value) for value in values):
-        classes.append("punct")
+    classes: set[str] = set()
+    for value in values:
+        classes.update(char_classes(value))
     return {
         "min_length": min(lengths) if lengths else 0,
         "max_length": max(lengths) if lengths else 0,
-        "classes": classes,
+        "classes": [name for name in CLASS_ORDER if name in classes],
     }
 
 
@@ -312,7 +322,6 @@ def infer_column(values: list, sample_count: int) -> dict:
 
     kinds = {value_kind(value) for value in present}
     strings = [value.strip() for value in present if isinstance(value, str)]
-    date_strings = [value for value in strings if value_kind(value) == "date_string"]
 
     result: dict = {"type": "mixed"}
     date_kinds = {"date", "datetime", "date_string", "datetime_string"}
@@ -344,12 +353,108 @@ def infer_column(values: list, sample_count: int) -> dict:
     return result
 
 
+def blank_stats() -> dict:
+    return {
+        "present": [],
+        "kinds": [],
+        "distinct": [],
+        "capped": [],
+        "min_len": [],
+        "max_len": [],
+        "classes": [],
+        "first_strings": [],
+    }
+
+
+def ensure_stats(stats: dict, index: int) -> None:
+    while len(stats["present"]) <= index:
+        stats["present"].append(0)
+        stats["kinds"].append(set())
+        stats["distinct"].append(set())
+        stats["capped"].append(False)
+        stats["min_len"].append(None)
+        stats["max_len"].append(None)
+        stats["classes"].append(set())
+        stats["first_strings"].append([])
+
+
+def observe_full(stats: dict, index: int, value, max_distinct: int) -> None:
+    """Accumulate one whole-column observation without storing the row."""
+    ensure_stats(stats, index)
+    stats["present"][index] += 1
+    kind = value_kind(value)
+    stats["kinds"][index].add(kind)
+    if kind in ("text", "number_string", "date_string", "datetime_string"):
+        text = value.strip() if isinstance(value, str) else text_of(value)
+        length = len(text)
+        if stats["min_len"][index] is None or length < stats["min_len"][index]:
+            stats["min_len"][index] = length
+        if stats["max_len"][index] is None or length > stats["max_len"][index]:
+            stats["max_len"][index] = length
+        stats["classes"][index].update(char_classes(text))
+        if len(stats["first_strings"][index]) < 20:
+            stats["first_strings"][index].append(text)
+    if not stats["capped"][index]:
+        stats["distinct"][index].add(text_of(value))
+        if len(stats["distinct"][index]) > max_distinct:
+            stats["capped"][index] = True
+            stats["distinct"][index] = None
+
+
+def infer_from_stats(stats: dict, index: int, data_count: int, max_distinct: int,
+                     numeric_min: list, numeric_max: list) -> dict:
+    present = stats["present"][index]
+    null_ratio = ratio(data_count - present, data_count)
+    if present == 0:
+        return {"type": "empty", "null_ratio": null_ratio, "distinct": 0}
+
+    kinds = stats["kinds"][index]
+    strings = stats["first_strings"][index]
+    result: dict = {"type": "mixed"}
+    date_kinds = {"date", "datetime", "date_string", "datetime_string"}
+    if kinds <= {"integer", "float"}:
+        result = {"type": "integer" if kinds == {"integer"} else "float"}
+        if index < len(numeric_min) and numeric_min[index] is not None:
+            result["range"] = {
+                "min": sig2(numeric_min[index]),
+                "max": sig2(numeric_max[index]),
+            }
+    elif kinds <= date_kinds:
+        has_time = bool(kinds & {"datetime", "datetime_string"})
+        fmt = date_format_of(strings) if strings else None
+        if fmt is None:
+            fmt = "yyyy-MM-dd HH:mm:ss" if has_time else "yyyy-MM-dd"
+        result = {"type": "datetime" if has_time else "date", "format": fmt}
+    elif kinds == {"boolean"}:
+        result = {"type": "boolean"}
+    elif kinds <= {"text", "number_string"}:
+        result = {"type": "text"}
+        if kinds == {"number_string"}:
+            result["hint"] = "numeric_string"
+        if stats["min_len"][index] is not None:
+            result["shape"] = {
+                "min_length": stats["min_len"][index],
+                "max_length": stats["max_len"][index],
+                "classes": [name for name in CLASS_ORDER if name in stats["classes"][index]],
+            }
+
+    result["null_ratio"] = null_ratio
+    if stats["capped"][index]:
+        result["distinct"] = max_distinct
+        result["distinct_capped"] = True
+    else:
+        result["distinct"] = len(stats["distinct"][index])
+    return result
+
+
 def process_sheet(
     path: Path,
     sheet: str,
     engine: str,
     header_row: int | None,
     sample_rows: int,
+    full_scan: bool = False,
+    max_distinct: int = 50000,
 ) -> dict:
     rows = iter_rows(path, sheet, engine)
     warnings: list[str] = []
@@ -405,6 +510,7 @@ def process_sheet(
         width = header_width
         data_count = 0
         sample: list[tuple] = []
+        stats = blank_stats() if full_scan else None
         numeric_min: list = []
         numeric_max: list = []
         for row in following:
@@ -415,6 +521,8 @@ def process_sheet(
             width = max(width, last + 1)
             for index in range(last + 1):
                 value = row[index]
+                if not is_blank(value) and stats is not None:
+                    observe_full(stats, index, value, max_distinct)
                 if isinstance(value, bool) or not isinstance(value, numbers.Real):
                     continue
                 if value != value:  # NaN
@@ -430,12 +538,14 @@ def process_sheet(
                         numeric_min[index] = value
                     if value > numeric_max[index]:
                         numeric_max[index] = value
-            if len(sample) < sample_rows:
+            if not full_scan and len(sample) < sample_rows:
                 sample.append(tuple(row))
 
-        sampled = data_count > len(sample)
+        sampled = (not full_scan) and data_count > len(sample)
         if sampled:
             warnings.append("SAMPLED")
+        if full_scan and stats is not None and any(stats["capped"]):
+            warnings.append("DISTINCT_CAPPED")
         if width > header_width:
             warnings.append("EXTRA_COLUMNS_WITHOUT_HEADER")
 
@@ -455,10 +565,13 @@ def process_sheet(
         dtypes: dict[str, str] = {}
         parse_dates: list[str] = []
         for index in range(width):
-            values = [
-                row[index] if index < len(row) else None for row in sample
-            ]
-            info = infer_column(values, len(sample))
+            if full_scan and stats is not None:
+                info = infer_from_stats(stats, index, data_count, max_distinct, numeric_min, numeric_max)
+            else:
+                values = [
+                    row[index] if index < len(row) else None for row in sample
+                ]
+                info = infer_column(values, len(sample))
             column = {"index": index + 1, "name": names[index], "type": info["type"]}
             semantic = semantic_of(names[index])
             if semantic and info["type"] != "empty":
@@ -471,6 +584,8 @@ def process_sheet(
             for key in ("format", "hint", "range", "shape"):
                 if key in info:
                     column[key] = info[key]
+            if info.get("distinct_capped"):
+                column["distinct_capped"] = True
             if column.get("hint") == "numeric_string" and semantic in ("phone", "id", "email", "address"):
                 column.pop("hint", None)
             column["null_ratio"] = info["null_ratio"]
@@ -500,6 +615,7 @@ def process_sheet(
         if parse_dates:
             read["parse_dates"] = parse_dates
 
+        scanned = data_count if full_scan else len(sample)
         return {
             "name": sheet,
             "header": {
@@ -508,7 +624,7 @@ def process_sheet(
                 "candidates": candidates,
             },
             "read": read,
-            "rows": {"data": data_count, "scanned": len(sample), "sampled": sampled},
+            "rows": {"data": data_count, "scanned": scanned, "sampled": sampled},
             "columns": columns,
             "warnings": warnings,
         }
@@ -523,18 +639,24 @@ def parse_args(argv: list[str]) -> dict:
         fail(
             "USAGE",
             "missing file path",
-            "Usage: extract_schema.py <file> [sheet] [header_row] [--sample-rows N] [--max-bytes N] [--max-sheets N]",
+            "Usage: extract_schema.py <file> [sheet] [header_row] [--sample-rows N] [--max-bytes N] [--max-sheets N] [--full-scan] [--max-distinct N]",
         )
     options = {
         "sample_rows": DEFAULT_SAMPLE_ROWS,
         "max_bytes": DEFAULT_MAX_BYTES,
         "max_sheets": DEFAULT_MAX_SHEETS,
+        "full_scan": False,
+        "max_distinct": 50000,
     }
     positional: list[str] = []
     index = 0
     while index < len(argv):
         token = argv[index]
-        if token in ("--sample-rows", "--max-bytes", "--max-sheets"):
+        if token == "--full-scan":
+            options["full_scan"] = True
+            index += 1
+            continue
+        if token in ("--sample-rows", "--max-bytes", "--max-sheets", "--max-distinct"):
             if index + 1 >= len(argv):
                 fail("USAGE", f"{token} requires a value", "Pass an integer value.")
             try:
@@ -546,6 +668,9 @@ def parse_args(argv: list[str]) -> dict:
             continue
         positional.append(token)
         index += 1
+
+    if options["max_distinct"] < 1:
+        fail("USAGE", "--max-distinct must be at least 1", "Pass a positive integer.")
 
     file_path = positional[0]
     sheet = positional[1] if len(positional) > 1 and positional[1] != "-" else None
@@ -618,7 +743,10 @@ def main(argv: list[str]) -> None:
     try:
         for sheet in selected:
             results.append(
-                process_sheet(path, sheet, engine, args["header_row"], args["sample_rows"])
+                process_sheet(
+                path, sheet, engine, args["header_row"], args["sample_rows"],
+                args["full_scan"], args["max_distinct"],
+            )
             )
     except ContractError as error:
         fail(error.code, error.message, error.hint)

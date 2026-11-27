@@ -5,7 +5,7 @@ English | [中文](TECHNICAL.zh.md)
 User guide: [README](../README.md)
 
 - Plugin: `dsh-excel-schema`
-- Version: `0.4.0`
+- Version: `0.5.0`
 - Contract version: `2`
 - Tool: `extract_schema`
 - Verified on: DSH `0.2.2-rc.5` (Electron 44 / Node 24.21), macOS arm64, Python 3.10.5, pandas 2.3.2
@@ -148,7 +148,7 @@ Key points:
 
 ### 1.5 Output boundary
 
-The contract returns structure and aggregate statistics, never data values. The boundary follows from
+The contract returns structure and descriptive statistics, never data values. The boundary follows from
 three constraints:
 
 **Volume.** A 5,000 × 12 workbook is 501,890 characters as CSV (≈193k tokens by the estimate below);
@@ -313,7 +313,7 @@ becomes the header:
 
 ### 3.3 Types and statistics
 
-The first **500 data rows** after the header (configurable with `--sample-rows`) drive type inference:
+By default the first **500 data rows** after the header (configurable with `--sample-rows`) drive type inference; with `full_scan: true` the whole column is used:
 
 | Type | Rule |
 |---|---|
@@ -326,8 +326,9 @@ The first **500 data rows** after the header (configurable with `--sample-rows`)
 
 - **`range`** is computed over the **entire column** of numeric values, rounded to two significant
   digits so exact values are not exposed;
-- **`null_ratio` and `distinct`** are sample-based; `rows.sampled: true` means the sheet has more rows
-  than the sample;
+- **`null_ratio` and `distinct`** are sample-based by default; `rows.sampled: true` means the sheet has
+  more rows than the sample. With `full_scan: true` they cover the whole column, with a distinct cap of
+  50,000 (`distinct_capped: true` when exceeded);
 - **`shape`** (text columns): length range and character classes (`cjk` / `latin` / `digit` /
   `space` / `punct`) within the sample;
 - **`semantic`** is inferred from column-name keywords (`phone`, `id`, `email`, `person`, `address`,
@@ -405,6 +406,7 @@ strict preset in 9.5.
 | `file_path` | string | Yes | Absolute path to the workbook; supports `.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xls` |
 | `sheet_name` | string | No | Parse only this sheet; omitted parses all |
 | `header_row` | number | No | Header row number, **1-based**; omitted detects it |
+| `full_scan` | boolean | No | Whole-column null ratio and distinct count; more accurate, slower |
 
 ### 4.3 Response contract (v2)
 
@@ -444,7 +446,8 @@ Top level:
 | `range` | object | Numeric columns | `{ "min", "max" }`, two significant digits, whole column |
 | `shape` | object | Text columns | `{ "min_length", "max_length", "classes" }` |
 | `null_ratio` | number | Always | Null ratio within the sample |
-| `distinct` | number | Always | Distinct count within the sample |
+| `distinct` | number | Always | Distinct count; sample-based by default, whole-column with `full_scan` (capped) |
+| `distinct_capped` | boolean | Whole-column distinct count above the cap | Count was truncated at `--max-distinct` |
 
 ### 4.4 Error contract
 
@@ -639,6 +642,8 @@ For CLI debugging or future exposure as tool configuration:
 | Flag | Default | Description |
 |---|---:|---|
 | `--sample-rows` | 500 | Rows used for type inference |
+| `--full-scan` | off | Whole-column null ratio and distinct count |
+| `--max-distinct` | 50000 | Distinct cap for a full scan; excess sets `distinct_capped` |
 | `--max-bytes` | 536870912 | File size limit (512 MB) |
 | `--max-sheets` | 50 | Maximum sheets parsed; excess yields `SHEETS_TRUNCATED` |
 
@@ -748,8 +753,8 @@ baseline. Try it first, then PATH, and fail only when all candidates fail — no
 
 | # | Limitation | Impact | Mitigation |
 |---:|---|---|---|
-| L1 | Types come from the first 500 rows | New types later in the column are misjudged | Increase `--sample-rows` or add `full_scan` |
-| L2 | `null_ratio` / `distinct` are sample-based | Deviation from the full table | Check `rows.sampled`; compute exactly separately |
+| L1 | Types come from the first 500 rows by default | New types later in the column are misjudged | Increase `--sample-rows` or pass `full_scan` |
+| L2 | `null_ratio` / `distinct` are sample-based by default; `full_scan` covers the whole column, distinct capped at 50,000 | Deviation from the full table by default | Check `rows.sampled`; pass `full_scan` for exact values |
 | L3 | openpyxl parses about 6,000 rows/s | A million rows approaches the 300 s timeout | Split the file / faster engine |
 | L4 | `.xls` loads the whole sheet | Large `.xls` uses much memory | Convert to `.xlsx` |
 | L5 | Formula cells use cached values | Uncalculated files show `empty` | Open and save in Excel |
@@ -854,7 +859,6 @@ const base=process.env.DSH_INSTALL_DIR+'/..';
 
 **P1**
 
-- `full_scan` option: whole-column `null_ratio` and `distinct`;
 - Faster parsing engine (calamine / duckdb) for million-row files;
 - `.csv` support (encoding and delimiter detection);
 - Expand merged cells and improve double-row headers.
@@ -873,7 +877,7 @@ const base=process.env.DSH_INSTALL_DIR+'/..';
 |---|---|
 | Structure contract | The set of header, type, format, read recipe, and row-count descriptions |
 | Read recipe (`read`) | pandas-ready parameters: sheet, header, engine, dtypes, parse_dates |
-| Sample | The first N rows after the header, used for type inference and aggregate statistics |
+| Sample | The first N rows after the header, used for type inference and descriptive statistics |
 | Semantic hint | Column meaning inferred from the name; not a strict type |
 | Shape | Length range and character classes of a text column |
 | Deterministic output | Byte-identical output for the same input and version |

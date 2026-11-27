@@ -150,6 +150,7 @@ export function apply(ctx: Context) {
         file_path: { type: 'string', description: 'Excel 工作簿的绝对路径' },
         sheet_name: { type: 'string', description: '可选，只解析指定 sheet；不传则解析全部' },
         header_row: { type: 'number', description: '可选，表头行号（1-based）；不传则由工具检测' },
+        full_scan: { type: 'boolean', description: '可选，按整列统计空值率与去重数；更准确，但更慢' },
       },
       required: ['file_path'],
     },
@@ -158,10 +159,11 @@ export function apply(ctx: Context) {
       render: (_args, value) => [{ type: 'text', text: String(value) }],
     },
     async execute(rawArgs, exec) {
-      const args = rawArgs as { file_path: string; sheet_name?: string; header_row?: number }
+      const args = rawArgs as { file_path: string; sheet_name?: string; header_row?: number; full_scan?: boolean }
       const command = [args.file_path]
       if (args.sheet_name) command.push(args.sheet_name)
       if (args.header_row) command.push(String(args.header_row))
+      if (args.full_scan) command.push('--full-scan')
       return extract(command, exec?.signal)
     },
   })

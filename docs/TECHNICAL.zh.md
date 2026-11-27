@@ -5,7 +5,7 @@
 用户指南：[README](../README.zh.md)
 
 - 插件：`dsh-excel-schema`
-- 版本：`0.4.0`
+- 版本：`0.5.0`
 - 契约版本：`2`
 - 工具：`extract_schema`
 - 验证环境：DSH `0.2.2-rc.5`（Electron 44 / Node 24.21）、macOS arm64、Python 3.10.5、pandas 2.3.2
@@ -141,7 +141,7 @@ LLM 按需求规划并编写分析代码
 
 ### 1.5 输出边界
 
-契约只返回结构与聚合统计，不返回数据值。边界来自三个约束：
+契约只返回结构与描述性统计，不返回数据值。边界来自三个约束：
 
 **数据体量。** 5000 行 × 12 列的工作簿转成 CSV 是 501,890 字符（估算约 19.3 万 token）；
 本工具输出 2,470 字节（估算约 637 token）。行数增加时，前者线性增长，后者不变。
@@ -295,7 +295,7 @@ score = 非空单元格数 × 文本占比
 
 ### 3.3 类型与统计
 
-在表头之后采样前 **500 行**（`--sample-rows` 可调）做类型推断，规则：
+默认在表头之后采样前 **500 行**（`--sample-rows` 可调）做类型推断；传 `full_scan: true` 时改为基于整列，规则：
 
 | 类型 | 判定 |
 |---|---|
@@ -307,7 +307,7 @@ score = 非空单元格数 × 文本占比
 | `mixed` | 多种不兼容类型 |
 
 - **数值范围 `range`**：基于**整列**全部数字计算，保留两位有效数字（避免暴露精确值）；
-- **`null_ratio` 与 `distinct`**：基于采样行；`rows.sampled: true` 时说明总体行数大于采样数；
+- **`null_ratio` 与 `distinct`**：默认基于采样行；`rows.sampled: true` 表示总体多于采样。传 `full_scan: true` 时按整列统计，去重数默认上限 50,000（超出时 `distinct_capped: true`）；
 - **`shape`**（文本列）：采样内的长度范围与字符类别（`cjk` / `latin` / `digit` / `space` / `punct`）；
 - **`semantic`**：由列名关键词推断（`phone`、`id`、`email`、`person`、`address`、`money`、`date`、`status`、`org`），仅作提示。
 
@@ -377,6 +377,7 @@ df = pd.read_excel(
 | `file_path` | string | 是 | Excel 工作簿的绝对路径；支持 `.xlsx`、`.xlsm`、`.xltx`、`.xltm`、`.xls` |
 | `sheet_name` | string | 否 | 只解析指定 sheet；不传则解析全部 |
 | `header_row` | number | 否 | 表头行号，**1-based**；不传则自动检测 |
+| `full_scan` | boolean | 否 | 按整列统计空值率与去重数；更准确，但更慢 |
 
 ### 4.3 返回契约（v2）
 
@@ -416,7 +417,8 @@ df = pd.read_excel(
 | `range` | object | 数值列 | `{ "min", "max" }`，两位有效数字，基于整列 |
 | `shape` | object | 文本列 | `{ "min_length", "max_length", "classes" }` |
 | `null_ratio` | number | 总是 | 采样内空值比例 |
-| `distinct` | number | 总是 | 采样内去重数 |
+| `distinct` | number | 总是 | 去重数；默认采样内，`full_scan` 时为整列（受上限约束） |
+| `distinct_capped` | boolean | 全列去重数超过上限 | 去重数被截断，值为 `--max-distinct` |
 
 ### 4.4 错误契约
 
@@ -598,6 +600,8 @@ openpyxl，会被自动跳过。只有全部候选都失败时才返回 `MISSING
 | 参数 | 默认 | 说明 |
 |---|---:|---|
 | `--sample-rows` | 500 | 类型推断采样行数 |
+| `--full-scan` | 关 | 按整列统计空值率与去重数 |
+| `--max-distinct` | 50000 | 全列去重数上限，超出标记 `distinct_capped` |
 | `--max-bytes` | 536870912 | 文件大小上限（512 MB） |
 | `--max-sheets` | 50 | 最大解析 sheet 数，超出给 `SHEETS_TRUNCATED` |
 
@@ -695,8 +699,8 @@ PATH，只有全部失败才报错，用户无需手动配置。
 
 | 编号 | 限制 | 影响 | 缓解 |
 |---:|---|---|---|
-| L1 | 类型基于前 500 行采样 | 后部出现新类型时误判 | 增大 `--sample-rows` 或提供 `full_scan` |
-| L2 | `null_ratio` / `distinct` 是采样值 | 与全表有偏差 | 看 `rows.sampled`；需要精确值时另行统计 |
+| L1 | 默认类型基于前 500 行采样 | 后部出现新类型时误判 | 增大 `--sample-rows` 或传 `full_scan` |
+| L2 | 默认空值率/去重数是采样值；`full_scan` 时按整列，去重数上限 50,000 | 默认与全表有偏差 | 看 `rows.sampled`；需要精确值传 `full_scan` |
 | L3 | openpyxl 解析约 6,000 行/秒 | 百万行接近 300 s 超时 | 拆分文件 / 更快的引擎 |
 | L4 | `.xls` 整表载入 | 大 `.xls` 内存高 | 转成 `.xlsx` |
 | L5 | 公式单元格取缓存值 | 未计算的文件公式列为 `empty` | 用 Excel 打开并保存 |
@@ -800,7 +804,6 @@ const base=process.env.DSH_INSTALL_DIR+'/..';
 
 **P1**
 
-- `full_scan` 选项：全列统计 `null_ratio` 与 `distinct`；
 - 更快解析引擎（calamine / duckdb）以覆盖百万行；
 - `.csv` 支持（编码与分隔符探测）；
 - 合并单元格展开，改进双层表头。
@@ -819,7 +822,7 @@ const base=process.env.DSH_INSTALL_DIR+'/..';
 |---|---|
 | 结构契约（contract） | 表头、类型、格式、读取参数、行数等描述信息的集合 |
 | 读取契约（read） | 可直接传给 pandas 的参数：sheet、header、engine、dtypes、parse_dates |
-| 采样（sample） | 表头之后的前 N 行，用于类型推断与聚合统计 |
+| 采样（sample） | 表头之后的前 N 行，用于类型推断与描述性统计 |
 | 语义提示（semantic） | 由列名推断的列含义，非严格类型 |
 | 形状（shape） | 文本列的长度范围与字符类别 |
 | 确定性输出 | 同输入同版本输出字节级一致 |
