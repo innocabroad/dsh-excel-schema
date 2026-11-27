@@ -663,7 +663,8 @@ openpyxl，会被自动跳过。只有全部候选都失败时才返回 `MISSING
 
 1. `pnpm build`，确认 `lib/index.js` 是最新的；
 2. `npm pack --dry-run` 检查 tarball 内容；
-3. `npm publish --access public`；确认 registry 的 `dist-tags.latest` 与 tarball 可用；
+3. `npm login --registry=https://registry.npmjs.org`，再 `npm publish`（`publishConfig` 已指向
+   npmjs；CNPM/npmmirror 镜像不能发布包）；确认 registry 的 `dist-tags.latest` 与 tarball 可用；
 4. GitHub：建仓、添加 topic `dsh-plugin`、打 tag、建 Release（可附 `npm pack` 的 `.tgz`）；
 5. 向 `awesome-dsh-plugin/awesome-dsh-plugin` 提 PR，新增
    `data/plugins/<owner>__<repo>.yml`，`category: tools`；
