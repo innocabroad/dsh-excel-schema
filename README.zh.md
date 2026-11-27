@@ -23,10 +23,42 @@ Excel 表格中常包含姓名、身份证号、手机号、金额等敏感字�
 
 这个插件把这一步自动化：一次调用得到数据画像，AI 据此编写代码，数据始终保留在本地。
 
-## 怎么用
+## 安装
 
-1. 安装：在 Plugins → Add plugin 里输入包名 `dsh-excel-schema`（发布后），或运行 `dsh plugin add dsh-excel-schema`。本地开发时，选择插件目录安装。装好后直接可用；如果工具没有出现，重启 DSH。
-2. 之后每次在对话中提供文件路径和需求，例如：
+### 1. 插件库（发布后，推荐）
+
+在 Plugins → Add plugin 里输入包名 `dsh-excel-schema`，安装即可。
+
+> 现在还没发布到 npm、也没被插件库收录，所以还搜不到；发布并收录后才会出现。
+
+### 2. GitHub 仓库（现在就能用）
+
+```bash
+dsh plugin --profile desktop add github:innocabroad/dsh-excel-schema
+```
+
+如果这条不接受，用完整的 Git 地址：
+
+```bash
+dsh plugin --profile desktop add git+https://github.com/innocabroad/dsh-excel-schema.git
+```
+
+装完打开 Plugins，确认 `dsh-excel-schema` 已启用；没有就启用一下，或重启 DSH。
+
+### 3. 本地目录（开发）
+
+```bash
+git clone https://github.com/innocabroad/dsh-excel-schema.git
+dsh plugin --profile desktop add ./dsh-excel-schema
+```
+
+也可以 Plugins → Add plugin → 选择这个目录。
+
+> `desktop` 是 DSH Desktop 默认的 profile 名；用其他 profile 时换成对应名字。
+
+## 使用
+
+在对话中提供文件路径和需求，例如：
 
 ```
 /data/员工花名册.xlsx，按部门统计月薪中位数
@@ -35,8 +67,6 @@ Excel 表格中常包含姓名、身份证号、手机号、金额等敏感字�
 AI 会调用 `extract_schema` 获取数据画像，然后编写处理代码。代码在本地运行；DSH Desktop 自带 Python，无需额外安装。
 
 如果 AI 没有调用插件，可以提醒它：“先用 extract_schema 查看表结构。”
-
-> 插件还没发布到 npm、也没被插件库收录时，Discover 里搜不到，这是正常的；发布并收录后才会出现。
 
 ## 它不做什么
 

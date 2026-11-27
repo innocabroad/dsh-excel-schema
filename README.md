@@ -23,20 +23,55 @@ Excel workbooks often contain names, ID numbers, phone numbers, and salaries —
 
 This plugin automates that step: one call returns a data profile, the AI writes code from it, and the data stays local.
 
-## How to use it
+## Install
 
-1. Install: in Plugins → Add plugin, enter the package name `dsh-excel-schema` (once published), or run `dsh plugin add dsh-excel-schema`. For local development, select the plugin directory instead. It is usable right after installation; restart DSH only if the tool does not appear.
-2. After that, provide the file path and the requirement in a message, for example:
+### 1. Plugin library (after publication, recommended)
+
+In Plugins → Add plugin, enter the package name `dsh-excel-schema`.
+
+> It is not on npm or in the catalog yet, so Discover cannot find it until it is
+> published and listed.
+
+### 2. GitHub repository (works now)
+
+```bash
+dsh plugin --profile desktop add github:innocabroad/dsh-excel-schema
+```
+
+If that form is rejected, use the full Git URL:
+
+```bash
+dsh plugin --profile desktop add git+https://github.com/innocabroad/dsh-excel-schema.git
+```
+
+After installation, open Plugins and confirm `dsh-excel-schema` is enabled; enable it
+or restart DSH if it is not.
+
+### 3. Local directory (development)
+
+```bash
+git clone https://github.com/innocabroad/dsh-excel-schema.git
+dsh plugin --profile desktop add ./dsh-excel-schema
+```
+
+You can also use Plugins → Add plugin and select the directory.
+
+> `desktop` is the default profile name in DSH Desktop; substitute your profile
+> name if you use another one.
+
+## Use
+
+Send the file path and the requirement in a message, for example:
 
 ```
 /data/employees.xlsx, median salary by department
 ```
 
-The AI calls `extract_schema` to get the data profile, then writes the processing code. The code runs locally; DSH Desktop ships Python, so no extra installation is needed.
+The AI calls `extract_schema` to get the data profile, then writes the processing
+code. The code runs locally; DSH Desktop ships Python, so no extra installation is
+needed.
 
 If the AI does not call the plugin, remind it: "Use extract_schema to look at the structure first."
-
-> Until the plugin is published to npm and listed in the catalog, Discover will not find it. That is expected; it appears after publication and listing.
 
 ## What it does not do
 
