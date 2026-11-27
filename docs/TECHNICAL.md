@@ -211,7 +211,9 @@ Append to `~/.dsh/profiles/<profile>/cordis.patch.yml`:
 
 Once published: **Plugins → Add plugin**, enter the package name `dsh-excel-schema`, or run
 `dsh plugin add dsh-excel-schema`. For local development: select this directory, or call
-`plugin_manager`'s `install_bundle`.
+`plugin_manager`'s `install_bundle`. A GitHub repository, Git URL, or tarball also installs with
+`dsh plugin --profile <profile> add <spec>`, for example `github:innocabroad/dsh-excel-schema`;
+confirm the bundle is enabled in Plugins afterwards.
 After installation `dsh-excel-schema` appears in Plugins as a profile bundle and can be enabled,
 disabled, or removed.
 

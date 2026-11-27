@@ -197,7 +197,7 @@ DSH 自带 Python 3.12 与 pandas/openpyxl（位于 `$DSH_HOME/dsh-runtimes/.../
       name: 'dsh-excel-schema'
 ```
 
-发布后：**Plugins → Add plugin** 输入包名 `dsh-excel-schema`，或运行 `dsh plugin add dsh-excel-schema`。本地开发：选择本目录，或调用 `plugin_manager` 的 `install_bundle`。
+发布后：**Plugins → Add plugin** 输入包名 `dsh-excel-schema`，或运行 `dsh plugin add dsh-excel-schema`。本地开发：选择本目录，或调用 `plugin_manager` 的 `install_bundle`。GitHub 仓库、Git URL 或 tarball 也可以用 `dsh plugin --profile <profile> add <spec>` 安装，例如 `github:innocabroad/dsh-excel-schema`；装完在 Plugins 里确认已启用。
 安装后 `dsh-excel-schema` 会作为 profile bundle 出现在 Plugins 中，可启用、禁用、移除。
 
 默认只注册 `extract_schema`，**不改变任何 Agent 的工具集**；需要严格隔离时再启用 9.5 的可选预设。
