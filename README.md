@@ -711,8 +711,9 @@ Notes:
 
 1. `pnpm build` and confirm `lib/index.js` is current;
 2. `npm pack --dry-run` to inspect the tarball;
-3. `npm publish --access public`; verify the registry’s `dist-tags.latest` and that the tarball
-   downloads;
+3. `npm login --registry=https://registry.npmjs.org` then `npm publish --access public`
+   (`publishConfig` targets npmjs; the CNPM/npmmirror default registry cannot publish packages);
+   verify the registry’s `dist-tags.latest` and that the tarball downloads;
 4. GitHub: create the repository, add the `dsh-plugin` topic, tag, and create a Release (optionally
    attach the `npm pack` `.tgz`);
 5. Open a PR to `awesome-dsh-plugin/awesome-dsh-plugin` adding

@@ -46,5 +46,9 @@
   "homepage": "https://github.com/innocabroad/dsh-excel-schema#readme",
   "bugs": {
     "url": "https://github.com/innocabroad/dsh-excel-schema/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }
