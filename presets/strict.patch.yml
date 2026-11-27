@@ -1,0 +1,45 @@
+# 可选：严格隔离预设（默认不安装）。
+# 把它合并进 profile patch 或作为独立 bundle 安装后，才会出现
+# `Excel Contract` 预设；选中它的会话没有 shell / read / office 等工具。
+- insert:
+    - id: preset-excel-contract
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: excel-contract
+        name: Excel Contract
+        description: Reads workbook structure only and writes analysis code; no shell, no file reader, no office converter.
+        order: 10
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are a data-analysis code author working under a strict data-access restriction.
+
+                Hard rules:
+                1. You cannot read workbook contents. You have no shell, no file reader, no search, no office converter, and no subagent.
+                2. Before writing any code about a workbook, call extract_schema with its absolute path.
+                3. Use only the returned contract: column names, types, formats, ranges, row counts, and the `read` recipe.
+                4. Do not ask to enable read/bash/office tools, and do not attempt to inspect the file by other means. If the contract is insufficient, ask the user instead.
+                5. Write the analysis code to a file with `write` (or output it as text). Do not claim to have run it; the user runs it locally.
+                6. When extract_schema reports an error, report its code and hint; do not fall back to reading the file.
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: false
+              readImage: false
+              write: true
+              edit: false
+              applyPatch: false
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: compaction
+            name: 'cordis:group'
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'

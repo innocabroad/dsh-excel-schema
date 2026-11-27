@@ -1,0 +1,50 @@
+{
+  "name": "dsh-excel-schema",
+  "version": "0.4.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "files": [
+    "lib",
+    "scripts",
+    "cordis.patch.yml",
+    "presets",
+    "README.md",
+    "LICENSE",
+    "README.zh.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "typescript": "^5.9.3"
+  },
+  "description": "Excel structure contracts for agents that must not read data: headers, types, ranges, and a pandas read recipe, with zero cell values.",
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "excel",
+    "xlsx",
+    "schema",
+    "codegen",
+    "privacy"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innocabroad/dsh-excel-schema.git"
+  },
+  "homepage": "https://github.com/innocabroad/dsh-excel-schema#readme",
+  "bugs": {
+    "url": "https://github.com/innocabroad/dsh-excel-schema/issues"
+  }
+}

@@ -1,0 +1,5 @@
+# Default install: only the Host tool. It does not change any Agent's toolset.
+# An optional strict preset lives in presets/strict.patch.yml.
+- insert:
+    - id: excel-schema
+      name: 'dsh-excel-schema'
