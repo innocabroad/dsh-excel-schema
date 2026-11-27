@@ -37,15 +37,15 @@
 
 ### 1.1 功能
 
-`extract_schema` 接受一个 Excel 工作簿路径，在本地解析，返回一份**结构契约**（JSON）：
+`extract_schema` 接受一个 Excel 工作簿路径，在本地读取并剖析，返回一份**数据画像**（JSON：结构契约 + 描述性统计）：
 
 - 每个 sheet 的名称、表头行号与置信度、数据行数；
 - 每列的列名、类型（整数/浮点/日期/时间/布尔/文本/空/混合）、日期格式、数值范围、
-  空值率、去重数、文本形状；
+  缺失率、基数、文本形状；
 - 可直接传给 pandas 的读取参数：`sheet`、`header`、`engine`、`dtypes`、`parse_dates`；
 - 文件级元数据：basename、扩展名、字节数、SHA-256。
 
-**不输出数据单元格值。** 唯一的单元格内容输出是表头文本，因为它是结构本身。
+**不输出数据单元格值。** 唯一的单元格内容输出是表头文本，因为它是结构本身。插件会在本地读取数据来计算描述性统计，但返回值里没有任何数据记录。
 
 ### 1.2 工作方式：插件运行，结果交给 LLM，再开发
 
@@ -155,7 +155,7 @@ LLM 按需求规划并编写分析代码
 - 读取、统计或导出数据行；
 - 代替模型进行分析或生成结论；
 - 将 Excel 转成 CSV/JSON 等数据格式；
-- 校验数据质量（空值率与去重数只作为结构提示）；
+- 校验数据质量（缺失率与基数只作为结构提示）；
 - 支持 `.csv`、数据库或其他数据源。
 
 ---
@@ -197,7 +197,7 @@ DSH 自带 Python 3.12 与 pandas/openpyxl（位于 `$DSH_HOME/dsh-runtimes/.../
       name: 'dsh-excel-schema'
 ```
 
-通过 **Plugins → Add plugin** 选择本目录，或调用 `plugin_manager` 的 `install_bundle`。
+发布后：**Plugins → Add plugin** 输入包名 `dsh-excel-schema`，或运行 `dsh plugin add dsh-excel-schema`。本地开发：选择本目录，或调用 `plugin_manager` 的 `install_bundle`。
 安装后 `dsh-excel-schema` 会作为 profile bundle 出现在 Plugins 中，可启用、禁用、移除。
 
 默认只注册 `extract_schema`，**不改变任何 Agent 的工具集**；需要严格隔离时再启用 9.5 的可选预设。
@@ -206,8 +206,7 @@ DSH 自带 Python 3.12 与 pandas/openpyxl（位于 `$DSH_HOME/dsh-runtimes/.../
 
 ### 2.4 生效方式
 
-首次安装必须重启 DSH Desktop。加载成功后，源码变更由 HMR 热重载；但**加载阶段失败过的 entry
-没有可重载的运行时**，修复后的首次生效仍需重启。
+安装后通常直接可用；如果 `extract_schema` 没有出现在工具列表里，再重启 DSH Desktop。加载成功后，源码变更由 HMR 热重载；但**加载阶段失败过的 entry 没有可重载的运行时**，修复后的首次生效仍需重启。
 
 ### 2.5 首次调用
 
@@ -293,7 +292,7 @@ score = 非空单元格数 × 文本占比
 
 `header_row` 会做范围校验：小于 1 或超过实际行数时返回 `HEADER_OUT_OF_RANGE`，不会静默取到数据行。
 
-### 3.3 类型与统计
+### 3.3 模式推断与描述性统计
 
 默认在表头之后采样前 **500 行**（`--sample-rows` 可调）做类型推断；传 `full_scan: true` 时改为基于整列，规则：
 
@@ -307,7 +306,7 @@ score = 非空单元格数 × 文本占比
 | `mixed` | 多种不兼容类型 |
 
 - **数值范围 `range`**：基于**整列**全部数字计算，保留两位有效数字（避免暴露精确值）；
-- **`null_ratio` 与 `distinct`**：默认基于采样行；`rows.sampled: true` 表示总体多于采样。传 `full_scan: true` 时按整列统计，去重数默认上限 50,000（超出时 `distinct_capped: true`）；
+- **`null_ratio` 与 `distinct`**：默认基于采样行；`rows.sampled: true` 表示总体多于采样。传 `full_scan: true` 时按整列统计，基数默认上限 50,000（超出时 `distinct_capped: true`）；
 - **`shape`**（文本列）：采样内的长度范围与字符类别（`cjk` / `latin` / `digit` / `space` / `punct`）；
 - **`semantic`**：由列名关键词推断（`phone`、`id`、`email`、`person`、`address`、`money`、`date`、`status`、`org`），仅作提示。
 
@@ -341,7 +340,9 @@ df = pd.read_excel(
 | SHA-256 / 字节数 | 是 |
 | 行数 / 列数 | 是 |
 | 数值范围（两位有效数字） | 是 |
-| 空值率 / 去重数 / 字符类别 | 是（聚合） |
+| 缺失率 / 基数 / 字符类别 | 是（描述性统计） |
+
+插件会在本地读取原始数据来计算上面的统计；这张表说的是“是否进入输出”，不是“是否读取”。
 
 ### 3.6 会话内复用（行为约束）
 
@@ -365,7 +366,7 @@ df = pd.read_excel(
 | 项 | 值 |
 |---|---|
 | `name` | `extract_schema` |
-| `description` | 读取 Excel 工作簿（可含多个 sheet，每个独立表头与读取参数）并返回结构契约：表头位置、每列类型/格式/数值范围/空值率/唯一值数、读取参数（sheet/header/engine/dtypes/parse_dates）与数据行数。不返回数据单元格值（仅表头文本）。调用一次后本会话已包含该工作簿结构，不要再次读取、转换或打印同一工作簿。 |
+| `description` | 读取 Excel 工作簿（可含多个 sheet，每个独立表头与读取参数）并返回结构契约：表头位置、每列类型/格式/数值范围/缺失率/唯一值数、读取参数（sheet/header/engine/dtypes/parse_dates）与数据行数。不返回数据单元格值（仅表头文本）。调用一次后本会话已包含该工作簿结构，不要再次读取、转换或打印同一工作簿。 |
 | `output.schema` | `{ "type": "string" }` |
 | `render` | `[{ type: "text", text: <value> }]` |
 | 执行方式 | `execFile('python3', ...)`，超时 300 s，支持取消信号 |
@@ -377,7 +378,7 @@ df = pd.read_excel(
 | `file_path` | string | 是 | Excel 工作簿的绝对路径；支持 `.xlsx`、`.xlsm`、`.xltx`、`.xltm`、`.xls` |
 | `sheet_name` | string | 否 | 只解析指定 sheet；不传则解析全部 |
 | `header_row` | number | 否 | 表头行号，**1-based**；不传则自动检测 |
-| `full_scan` | boolean | 否 | 按整列统计空值率与去重数；更准确，但更慢 |
+| `full_scan` | boolean | 否 | 按整列统计缺失率与基数；更准确，但更慢 |
 
 ### 4.3 返回契约（v2）
 
@@ -416,9 +417,9 @@ df = pd.read_excel(
 | `hint` | string | 文本列 | 目前仅 `numeric_string`（需转换后再计算） |
 | `range` | object | 数值列 | `{ "min", "max" }`，两位有效数字，基于整列 |
 | `shape` | object | 文本列 | `{ "min_length", "max_length", "classes" }` |
-| `null_ratio` | number | 总是 | 采样内空值比例 |
-| `distinct` | number | 总是 | 去重数；默认采样内，`full_scan` 时为整列（受上限约束） |
-| `distinct_capped` | boolean | 全列去重数超过上限 | 去重数被截断，值为 `--max-distinct` |
+| `null_ratio` | number | 总是 | 采样内缺失率 |
+| `distinct` | number | 总是 | 基数；默认采样内，`full_scan` 时为整列（受上限约束） |
+| `distinct_capped` | boolean | 全列基数超过上限 | 基数被截断，值为 `--max-distinct` |
 
 ### 4.4 错误契约
 
@@ -511,7 +512,8 @@ token ≈ 固定开销（约 370）+ 列数 × 22        （估算值）
 
 ### 7.1 保证
 
-- **不输出数据单元格值**：没有样例、没有脱敏值、没有前 N 行；
+- **返回值不含数据单元格值**：没有样例、没有脱敏值、没有前 N 行；
+- **本地读取**：原始数据只在本地 Python 子进程里读取和统计；离开进程的是画像；
 - **不输出完整路径**：只输出 basename；
 - **数值范围两位有效数字**：如 `33327` → `33000`；
 - **不上传、不联网**：解析在本地 Python 子进程完成；
@@ -524,13 +526,13 @@ token ≈ 固定开销（约 370）+ 列数 × 22        （估算值）
 | 表头文本 | 表头可能含敏感字段名 | 结构必需；如需可加表头脱敏 |
 | 行数 / 列数 | 规模信息 | 低风险 |
 | 数值范围 | 可推断大致量级 | 已限制两位有效数字 |
-| 去重数 / 空值率 | 聚合信息 | 样本内统计 |
+| 基数 / 缺失率 | 聚合信息 | 样本内统计 |
 | basename | 可能含项目名 | 可配置截断或改名 |
 
 ### 7.3 残留风险
 
 - 表头本身可能是敏感内容（如以人名作列名）；
-- 极端情况下，范围 + 去重数 + 空值率可反推出部分分布特征；
+- 极端情况下，范围 + 基数 + 缺失率可反推出部分分布特征；
 - 插件在 Host 进程内以宿主用户权限调用 python3，不经过会话文件沙箱；`file_path` 未做目录白名单；
 - 表头文本原样返回，存在提示词注入面。
 
@@ -600,8 +602,8 @@ openpyxl，会被自动跳过。只有全部候选都失败时才返回 `MISSING
 | 参数 | 默认 | 说明 |
 |---|---:|---|
 | `--sample-rows` | 500 | 类型推断采样行数 |
-| `--full-scan` | 关 | 按整列统计空值率与去重数 |
-| `--max-distinct` | 50000 | 全列去重数上限，超出标记 `distinct_capped` |
+| `--full-scan` | 关 | 按整列统计缺失率与基数 |
+| `--max-distinct` | 50000 | 全列基数上限，超出标记 `distinct_capped` |
 | `--max-bytes` | 536870912 | 文件大小上限（512 MB） |
 | `--max-sheets` | 50 | 最大解析 sheet 数，超出给 `SHEETS_TRUNCATED` |
 
@@ -681,7 +683,7 @@ openpyxl，会被自动跳过。只有全部候选都失败时才返回 `MISSING
 只给结构，模型仍要猜 `header` 与 dtype；把可执行参数一起给出，才能"一次写对"。
 
 **D4：数值范围基于整列，统计基于采样。**
-范围直接影响类型选择，必须准确；空值率与去重数只需量级，采样即可，且避免全列集合的内存开销。
+范围直接影响类型选择，必须准确；缺失率与基数只需量级，采样即可，且避免全列集合的内存开销。
 
 **D5：启发式表头，而不是要求用户指定。**
 真实表格普遍有标题行与合并单元格；规则确定、可解释，低置信时给候选行交回模型。
@@ -700,7 +702,7 @@ PATH，只有全部失败才报错，用户无需手动配置。
 | 编号 | 限制 | 影响 | 缓解 |
 |---:|---|---|---|
 | L1 | 默认类型基于前 500 行采样 | 后部出现新类型时误判 | 增大 `--sample-rows` 或传 `full_scan` |
-| L2 | 默认空值率/去重数是采样值；`full_scan` 时按整列，去重数上限 50,000 | 默认与全表有偏差 | 看 `rows.sampled`；需要精确值传 `full_scan` |
+| L2 | 默认缺失率/基数是采样值；`full_scan` 时按整列，基数上限 50,000 | 默认与全表有偏差 | 看 `rows.sampled`；需要精确值传 `full_scan` |
 | L3 | openpyxl 解析约 6,000 行/秒 | 百万行接近 300 s 超时 | 拆分文件 / 更快的引擎 |
 | L4 | `.xls` 整表载入 | 大 `.xls` 内存高 | 转成 `.xlsx` |
 | L5 | 公式单元格取缓存值 | 未计算的文件公式列为 `empty` | 用 Excel 打开并保存 |

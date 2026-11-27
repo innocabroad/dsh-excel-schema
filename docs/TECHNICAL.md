@@ -38,17 +38,18 @@ For installation and everyday use, see the [user guide](../README.md).
 
 ### 1.1 What it does
 
-`extract_schema` takes the path of an Excel workbook, parses it locally, and returns a **structure
-contract** (JSON):
+`extract_schema` takes the path of an Excel workbook, reads and profiles it locally, and returns a
+**data profile** (JSON: a structure contract plus descriptive statistics):
 
 - per sheet: name, header row and confidence, data row count;
 - per column: name, type (integer/float/date/datetime/boolean/text/empty/mixed), date format,
-  numeric range, null ratio, distinct count, text shape;
+  numeric range, missing rate, cardinality, text shape;
 - a pandas-ready read recipe: `sheet`, `header`, `engine`, `dtypes`, `parse_dates`;
 - file metadata: basename, extension, size, SHA-256.
 
 **No data cell values are emitted.** The only cell content in the output is header text, because that
-is the structure itself.
+is the structure itself. The plugin does read the data locally to compute descriptive statistics, but the
+response contains no data record.
 
 ### 1.2 How it works: the plugin runs, the result goes to the LLM, then development
 
@@ -166,7 +167,7 @@ file that was analyzed” checkable.
 - reading, aggregating, or exporting data rows;
 - replacing the model’s analysis or producing conclusions;
 - converting Excel to CSV/JSON or other data formats;
-- validating data quality (null ratio and distinct count are structure hints only);
+- validating data quality (missing rate and cardinality are structure hints only);
 - supporting `.csv`, databases, or other sources.
 
 ---
@@ -208,7 +209,9 @@ Append to `~/.dsh/profiles/<profile>/cordis.patch.yml`:
       name: 'dsh-excel-schema'
 ```
 
-Use **Plugins → Add plugin** and select this directory, or call `plugin_manager`'s `install_bundle`.
+Once published: **Plugins → Add plugin**, enter the package name `dsh-excel-schema`, or run
+`dsh plugin add dsh-excel-schema`. For local development: select this directory, or call
+`plugin_manager`'s `install_bundle`.
 After installation `dsh-excel-schema` appears in Plugins as a profile bundle and can be enabled,
 disabled, or removed.
 
@@ -219,9 +222,10 @@ Do not keep two entries with the same `id` at once.
 
 ### 2.4 Activation
 
-The first install requires a DSH Desktop restart. After a successful load, source changes hot-reload
-through HMR; however an entry that **failed during load has no runtime to reload**, so the first
-activation after a fix still needs a restart.
+It is usually usable right after installation; restart DSH Desktop only if `extract_schema` does not
+appear in the tool list. After a successful load, source changes hot-reload through HMR; however an
+entry that **failed during load has no runtime to reload**, so the first activation after a fix still
+needs a restart.
 
 ### 2.5 First call
 
@@ -311,7 +315,7 @@ becomes the header:
 `header_row` is range-checked: below 1 or beyond the actual row count returns
 `HEADER_OUT_OF_RANGE` instead of silently landing on a data row.
 
-### 3.3 Types and statistics
+### 3.3 Schema inference and descriptive statistics
 
 By default the first **500 data rows** after the header (configurable with `--sample-rows`) drive type inference; with `full_scan: true` the whole column is used:
 
@@ -364,7 +368,10 @@ would generate different names, so the recipe must not be reused verbatim.
 | SHA-256 / size | Yes |
 | Row / column counts | Yes |
 | Numeric range (two significant digits) | Yes |
-| Null ratio / distinct count / character classes | Yes (aggregates) |
+| Missing rate / cardinality / character classes | Yes (descriptive statistics) |
+
+The plugin reads the raw data locally to compute those statistics; this table describes what enters
+the output, not what is read.
 
 ### 3.6 Session reuse (behavioral constraint)
 
@@ -394,7 +401,7 @@ strict preset in 9.5.
 | Item | Value |
 |---|---|
 | `name` | `extract_schema` |
-| `description` | Reads an Excel workbook (multiple sheets allowed, each with its own header and read recipe) and returns a structure contract: header positions, per-column type/format/numeric range/null ratio/distinct count, read recipe (sheet/header/engine/dtypes/parse_dates), and data row counts. Emits no data cell values (header text only). After one call the session already has the workbook structure; do not read, convert, or print the same workbook again. |
+| `description` | Reads an Excel workbook (multiple sheets allowed, each with its own header and read recipe) and returns a structure contract: header positions, per-column type/format/numeric range/missing rate/cardinality, read recipe (sheet/header/engine/dtypes/parse_dates), and data row counts. Emits no data cell values (header text only). After one call the session already has the workbook structure; do not read, convert, or print the same workbook again. |
 | `output.schema` | `{ "type": "string" }` |
 | `render` | `[{ "type": "text", "text": "<value>" }]` |
 | Execution | `execFile('python3', ...)`, 300 s timeout, cancellation signal supported |
@@ -406,7 +413,7 @@ strict preset in 9.5.
 | `file_path` | string | Yes | Absolute path to the workbook; supports `.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xls` |
 | `sheet_name` | string | No | Parse only this sheet; omitted parses all |
 | `header_row` | number | No | Header row number, **1-based**; omitted detects it |
-| `full_scan` | boolean | No | Whole-column null ratio and distinct count; more accurate, slower |
+| `full_scan` | boolean | No | Whole-column missing rate and cardinality; more accurate, slower |
 
 ### 4.3 Response contract (v2)
 
@@ -447,7 +454,7 @@ Top level:
 | `shape` | object | Text columns | `{ "min_length", "max_length", "classes" }` |
 | `null_ratio` | number | Always | Null ratio within the sample |
 | `distinct` | number | Always | Distinct count; sample-based by default, whole-column with `full_scan` (capped) |
-| `distinct_capped` | boolean | Whole-column distinct count above the cap | Count was truncated at `--max-distinct` |
+| `distinct_capped` | boolean | Whole-column cardinality above the cap | Count was truncated at `--max-distinct` |
 
 ### 4.4 Error contract
 
@@ -550,7 +557,9 @@ cancellation and a 300 s timeout.
 
 ### 7.1 Guarantees
 
-- **No data cell values**: no samples, no masked values, no first-N rows;
+- **No data cell values in the response**: no samples, no masked values, no first-N rows;
+- **Local read**: the file is read and summarized inside the local Python child process; only the
+  profile leaves it;
 - **No full path**: basename only;
 - **Numeric ranges at two significant digits**: e.g. `33327` → `33000`;
 - **No upload, no network**: parsing happens in a local Python child process;
@@ -563,13 +572,13 @@ cancellation and a 300 s timeout.
 | Header text | May contain sensitive field names | Required structure; header redaction can be added |
 | Row / column counts | Scale information | Low risk |
 | Numeric ranges | Approximate magnitude can be inferred | Limited to two significant digits |
-| Distinct count / null ratio | Aggregate information | Sample-based |
+| Distinct count / missing rate | Aggregate information | Sample-based |
 | Basename | May contain a project name | Can be truncated or renamed |
 
 ### 7.3 Residual risks
 
 - Headers themselves may be sensitive (e.g. a person’s name as a column);
-- In extreme cases, range + distinct count + null ratio can reveal part of a distribution;
+- In extreme cases, range + cardinality + missing rate can reveal part of a distribution;
 - The plugin calls python3 with the host user’s permissions from inside the Host process, bypassing
   the session file sandbox; `file_path` has no directory allowlist;
 - Header text is returned verbatim, which is a prompt-injection surface.
@@ -642,7 +651,7 @@ For CLI debugging or future exposure as tool configuration:
 | Flag | Default | Description |
 |---|---:|---|
 | `--sample-rows` | 500 | Rows used for type inference |
-| `--full-scan` | off | Whole-column null ratio and distinct count |
+| `--full-scan` | off | Whole-column missing rate and cardinality |
 | `--max-distinct` | 50000 | Distinct cap for a full scan; excess sets `distinct_capped` |
 | `--max-bytes` | 536870912 | File size limit (512 MB) |
 | `--max-sheets` | 50 | Maximum sheets parsed; excess yields `SHEETS_TRUNCATED` |
@@ -733,7 +742,7 @@ Structure alone still forces the model to guess `header` and dtypes; executable 
 make “write it right the first time” possible.
 
 **D4: Numeric ranges over the whole column, statistics over the sample.**
-Range directly influences type choice, so it must be accurate; null ratio and distinct count only need
+Range directly influences type choice, so it must be accurate; missing rate and cardinality only need
 magnitude, so sampling avoids full-column set memory.
 
 **D5: Heuristic header detection instead of requiring the user to specify.**

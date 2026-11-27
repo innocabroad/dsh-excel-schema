@@ -23,7 +23,7 @@
     "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
     "typescript": "^5.9.3"
   },
-  "description": "Excel structure contracts for agents that must not read data: headers, types, ranges, and a pandas read recipe, with zero cell values.",
+  "description": "Excel data profiles (schema + descriptive statistics) for agents that must not read data rows; no cell values in the output.",
   "engines": {
     "dsh": ">=0.2.2-rc.5 <0.3.0"
   },
