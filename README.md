@@ -2,53 +2,46 @@
 
 English | [中文](README.zh.md)
 
-**You don't want to hand your spreadsheet to an AI. You just want the code that processes it.**
+## What this plugin is for
 
-That's what this plugin is for.
+This plugin extracts the structure of an Excel workbook — sheets, column names, data types, header positions, row counts, and the parameters required to read it — and passes that information to the AI.
 
-## What happens
+It does not read or return the workbook's data. Given that structure and your requirements, the AI writes the code that processes or analyzes the workbook. The code runs locally against the original file. Sensitive data therefore does not need to be uploaded, and the AI can still produce executable code.
 
-You tell the AI where the file is and what you want, for example:
+Besides structure, the plugin returns aggregate statistics such as numeric ranges, null ratios, and distinct counts. These are column- or sample-level summaries; they contain no individual record.
 
-> /data/employees.xlsx — median salary by department.
+## Why it exists
 
-The AI calls this plugin first. The plugin opens the workbook on your machine and tells the AI what
-the table looks like:
+Excel workbooks often contain names, ID numbers, phone numbers, and salaries — data that should not be uploaded to an AI. Describing the columns and structure by hand is tedious, especially with many columns, many sheets, and repeated files.
 
-- how many sheets there are, and which row each header sits on;
-- each column's name and type (number, date, text, ...);
-- how many rows it has;
-- the read parameters that fit the file;
-- rough numeric ranges, null ratios, and how many distinct values there are.
+This plugin automates that step: one call returns the complete structure, the AI writes code from it, and the data stays local.
 
-That's it. No rows are sent, not even one sample.
+## How to use it
 
-So the AI knows "salary" is a numeric column and "department" is text, but it does not know who any
-individual row belongs to or what they earn.
+1. Install once: Plugins → Add plugin → select this directory.
+2. After that, provide the file path and the requirement in a message, for example:
 
-## Then what
+```
+/data/employees.xlsx, median salary by department
+```
 
-The AI writes Python code from that. The code runs on your machine and reads the file where it lives.
+The AI calls `extract_schema`, receives the structure, and writes the processing code. The code runs locally; DSH Desktop ships Python, so no extra installation is needed.
 
-DSH Desktop ships Python, so there is nothing to install. The result stays local too.
+If the AI does not call the plugin, remind it: "Use extract_schema to look at the structure first."
 
-## What you do
+## What it does not do
 
-1. Install once: Plugins → Add plugin → pick this folder.
-2. After that: send "file path + what you want".
-
-If the AI does not catch on, nudge it: "Use extract_schema to look at the structure first."
-
-## When not to use it
-
-- You want the AI to read the data and give you a conclusion — it cannot see the data;
-- the file is CSV — Excel only for now;
-- the sheet has millions of rows — parsing gets slow.
+- it does not read or return data rows;
+- it does not produce conclusions directly, only processing code;
+- it does not support `.csv`, only Excel workbooks;
+- it is not intended for million-row files: parsing runs at about 6,000 rows/s.
 
 ## More
 
-- [Technical reference](docs/TECHNICAL.md)
-- [技术参考](docs/TECHNICAL.zh.md)
+- [Technical reference (English)](docs/TECHNICAL.md)
+- [技术参考（中文）](docs/TECHNICAL.zh.md)
+
+The full contract, header-detection rules, performance data, security boundaries, and publishing steps are there.
 
 ## License
 
