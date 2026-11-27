@@ -2,6 +2,43 @@
 
 English | [中文](README.zh.md)
 
+## A workbook you would rather not upload
+
+You have an Excel file (employees, customers, finance) and want AI to write analysis code without
+uploading the data. That is what this plugin does:
+
+1. Send the file path to the AI.
+2. The plugin reads it on your machine and gives the AI only the **structure**: sheets, column names,
+   types, row counts.
+3. The AI writes analysis code from that structure.
+4. The code reads the original file on your machine — DSH ships Python, so nothing to install.
+5. The result is computed locally; the AI never sees a single row.
+
+**The AI cannot see:** names, ID numbers, phone numbers, salaries, any record.
+**The AI can see:** column names, types, header positions, row counts, the read recipe, and aggregate
+statistics such as numeric ranges, null ratios, and distinct counts.
+
+This is not “upload a masked sample”: **no data row is sent at all**, only structure. That is enough
+for the AI to write correct code, and nothing leaks.
+
+### You only do two things
+
+1. **Install once**: Plugins → Add plugin → select this directory.
+2. **Each time**: send “file path + the result you want”, for example:
+
+```
+/data/employees.xlsx, median salary by department
+```
+
+The code runs on your machine; DSH ships Python, so there is nothing else to install.
+
+**If you are a user, you can stop here.** Below is the technical reference: contract fields,
+algorithms, performance, security boundaries, and publishing.
+
+---
+
+## Technical reference
+
 Excel structure-contract extractor — a DeepSeek Harness (DSH) Host plugin.
 
 - Plugin name: `dsh-excel-schema`
@@ -17,27 +54,6 @@ positions, column types, date formats, numeric ranges, a read recipe, and row co
 Working protocol: **give a path → parse once (all sheets by default) → the structure enters the
 session → write code against the contract → run it locally.** A workbook is parsed once per session;
 after that it is not read, converted, or printed again.
-
----
-
-## 30-second quick start
-
-**Install once**: Plugins → Add plugin → select this directory.
-
-**Use**: send one message in a new session:
-
-```
-/data/employees.xlsx, median salary by department
-```
-
-The AI then calls the plugin, receives the structure, and writes the analysis code. You run the code
-locally; no data enters the conversation.
-
-No tool names, no hand-written contracts, no preset configuration. If the AI does not call the plugin,
-remind it: “Use extract_schema to inspect the structure first.”
-
-**If you are a user, you can stop here.** Everything below is for developers and integrators:
-contract fields, algorithms, performance, security boundaries, and troubleshooting.
 
 ---
 
@@ -95,7 +111,7 @@ Analysis result / data product
 
 The plugin turns structure into an input the LLM can use; the LLM develops against the requirement;
 you run the code locally. The session rules are in 3.6. For end users, the only input is a path and a
-goal (see “30-second quick start”).
+goal (see the opening section).
 
 ### 1.3 Multiple sheets and complex workbooks
 
